@@ -1,0 +1,16 @@
+# Helm values override for dev Utility Cell (consumes integrena-infra/charts/integrena-cell)
+global:
+  utilityId: "reference-sandbox"
+  env: "dev"
+
+opsApi:
+  replicaCount: 1
+
+workers:
+  stormOutage:
+    replicaCount: 1
+    maxReplicas: 5
+  amiBulk:
+    replicaCount: 1
+  commandErp:
+    replicaCount: 1
