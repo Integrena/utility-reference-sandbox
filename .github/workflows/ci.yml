@@ -14,7 +14,13 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
-      - run: uv sync --dev
-      - run: uv run ruff check .
-      - run: uv run mypy src tests
-      - run: uv run pytest
+      - name: Install frozen dependencies
+        run: uv sync --frozen --dev
+      - name: Lint and format check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Strict type check
+        run: uv run mypy src tests
+      - name: Unit tests
+        run: uv run pytest

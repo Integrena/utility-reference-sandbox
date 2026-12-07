@@ -1,13 +1,20 @@
-FROM ghcr.io/integrena/integrena-runtime:0.1.0
+FROM python:3.13-slim
 
-USER root
-WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/utility/.venv/bin:$PATH"
+
+COPY --from=ghcr.io/astral-sh/uv:0.6.3 /uv /usr/local/bin/uv
+
+WORKDIR /utility
 COPY pyproject.toml uv.lock ./
 COPY src/ ./src/
 COPY config/ ./config/
 
 RUN uv sync --frozen --no-dev \
-    && chown -R 10001:10001 /app
+    && useradd --create-home --uid 10001 integrena \
+    && chown -R 10001:10001 /utility
 
 USER 10001
 ENTRYPOINT ["python", "-m"]
