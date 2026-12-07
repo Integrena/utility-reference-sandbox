@@ -13,8 +13,9 @@ COPY src/ ./src/
 COPY config/ ./config/
 
 RUN uv sync --frozen --no-dev \
-    && useradd --create-home --uid 10001 integrena \
+    && groupadd --gid 10001 integrena \
+    && useradd --create-home --uid 10001 --gid 10001 integrena \
     && chown -R 10001:10001 /utility
 
-USER 10001
+USER 10001:10001
 ENTRYPOINT ["python", "-m"]

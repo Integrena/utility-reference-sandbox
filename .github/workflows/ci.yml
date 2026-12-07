@@ -36,12 +36,21 @@ jobs:
       - name: Unit tests with >=85% coverage gate
         run: uv run pytest --cov=src --cov-report=term-missing --cov-fail-under=85
       - uses: docker/setup-buildx-action@v3
-      - name: Verify utility Docker image build
+      - name: Build utility Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: false
-          load: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          load: true
+          tags: utility-reference-sandbox:ci
+          cache-from: type=gha,scope=utility-sandbox
+          cache-to: type=gha,mode=max,scope=utility-sandbox
+      - name: Trivy Security Scan (CRITICAL CVEs block merge)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: utility-reference-sandbox:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL

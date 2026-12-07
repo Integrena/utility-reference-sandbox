@@ -3,7 +3,7 @@ global:
   utilityId: "reference-sandbox"
   env: "dev"
 
-opsApi:
+api:
   replicaCount: 1
 
 workers:
