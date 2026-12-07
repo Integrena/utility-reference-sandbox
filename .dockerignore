@@ -1,0 +1,15 @@
+.git/
+.github/
+.venv/
+.env
+.env.*
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.json
+deploy/
+tests/
+**/__pycache__/
+*.py[cod]
+.DS_Store
