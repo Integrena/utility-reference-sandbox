@@ -1,0 +1,51 @@
+# Sovereign On-Premises / Air-Gapped Pull-Only Argo CD Application.
+# Pulls chart & images strictly from internal Harbor mirror and internal Git mirror; manual UI Sync gate.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: integrena-cell-onprem-prod
+  namespace: argocd
+  labels:
+    integrena.io/env: prod
+    integrena.io/utility-id: "reference-sandbox"
+    integrena.io/managed-by: argocd
+    integrena.io/deployment-mode: airgap
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: integrena-cell-airgap
+  sources:
+    - repoURL: harbor.utility.local/charts
+      chart: integrena-cell
+      targetRevision: "0.2.0"
+      helm:
+        releaseName: integrena-cell-onprem
+        valueFiles:
+          - $values/deploy/helm/values-base.yaml
+          - $values/deploy/helm/values-onprem-airgap.yaml
+    - repoURL: https://git.utility.local/integrena/utility-reference-sandbox.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: integrena-prod
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: integrena-cell-onprem-storm-outage-worker
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    # Production intentionally requires manual UI Diff review + Sync click.
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

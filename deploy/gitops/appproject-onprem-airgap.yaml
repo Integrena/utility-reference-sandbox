@@ -1,0 +1,44 @@
+# Sovereign On-Premises / Air-Gapped Pull-Only Argo CD AppProject.
+# Strictly whitelists internal Harbor OCI mirror and internal Git mirror — ZERO public internet repos permitted.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: integrena-cell-airgap
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Air-Gapped Single-Tenant Utility Cell GitOps Project (Harbor + Internal Git only)"
+  sourceRepos:
+    - "harbor.utility.local/charts"
+    - "https://git.utility.local/integrena/utility-reference-sandbox.git"
+  destinations:
+    - namespace: "integrena-prod"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+  orphanedResources:
+    warn: true
+  roles:
+    - name: integrena-ops
+      description: "Integrena Infra Engineers operating this air-gapped utility cell via Argo CD UI"
+      policies:
+        - p, proj:integrena-cell-airgap:integrena-ops, applications, get, integrena-cell-airgap/*, allow
+        - p, proj:integrena-cell-airgap:integrena-ops, applications, sync, integrena-cell-airgap/*, allow
+        - p, proj:integrena-cell-airgap:integrena-ops, applications, override, integrena-cell-airgap/*, allow
+        - p, proj:integrena-cell-airgap:integrena-ops, applications, action/*, integrena-cell-airgap/*, allow
+        - p, proj:integrena-cell-airgap:integrena-ops, logs, get, integrena-cell-airgap/*, allow
+      groups:
+        - integrena-infra-ops
+    - name: utility-readonly
+      description: "Read-only audit visibility for customer InfoSec team"
+      policies:
+        - p, proj:integrena-cell-airgap:utility-readonly, applications, get, integrena-cell-airgap/*, allow
+      groups:
+        - utility-auditors

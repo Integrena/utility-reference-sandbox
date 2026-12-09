@@ -1,0 +1,25 @@
+# Non-secret Single-Tenant Utility Cell operational profile.
+# Secrets are NEVER stored in Git — referenced strictly via logical External Secrets keys.
+utility_id: reference-sandbox
+cell_org_unit_id: opco_root
+timezone: UTC
+delivery_mode: STREAMING
+sla_timeout_hours: 6
+storm_latency_sla_seconds: 5
+quarantine_ratio_threshold: 0.05
+
+hes_concurrency_limits:
+  landis_gyr: 50
+  itron: 10
+  zonos: 25
+  siemens: 25
+  sensus: 20
+
+secret_refs:
+  database_url: integrena/database/url
+  oidc_client_secret: integrena/oidc/client_secret
+  object_store_access_key: integrena/object_store/access_key
+  object_store_secret_key: integrena/object_store/secret_key
+  hes_mtls_cert: integrena/hes/mtls_client_cert_pem
+  hes_mtls_key: integrena/hes/mtls_client_key_pem
+  hes_ca_bundle: integrena/hes/ca_bundle_pem

@@ -1,0 +1,409 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Integrena Single-Tenant Utility Cell Helm Values Schema",
+  "type": "object",
+  "required": [
+    "global",
+    "security",
+    "endpoints",
+    "externalSecrets",
+    "api",
+    "web",
+    "ingress",
+    "migrations",
+    "workers",
+    "optionalComponents",
+    "observability"
+  ],
+  "definitions": {
+    "imageSpec": {
+      "type": "object",
+      "required": ["repository", "tag"],
+      "properties": {
+        "registry": { "type": "string" },
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1, "not": { "const": "latest" } },
+        "digest": {
+          "type": "string",
+          "pattern": "^(|sha256:[0-9a-f]{64})$"
+        }
+      }
+    },
+    "resourceQuantityMap": {
+      "type": "object",
+      "required": ["cpu", "memory"],
+      "properties": {
+        "cpu": { "type": "string", "minLength": 1 },
+        "memory": { "type": "string", "minLength": 1 },
+        "ephemeral-storage": { "type": "string", "minLength": 1 }
+      }
+    },
+    "resourceSpec": {
+      "type": "object",
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": { "$ref": "#/definitions/resourceQuantityMap" },
+        "limits": { "$ref": "#/definitions/resourceQuantityMap" }
+      }
+    },
+    "cidrList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}$"
+      }
+    },
+    "labelSelector": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "serviceAccountConfig": {
+      "type": "object",
+      "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  },
+  "properties": {
+    "global": {
+      "type": "object",
+      "required": ["utilityId", "env", "imageRegistry"],
+      "properties": {
+        "utilityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "env": { "type": "string", "enum": ["dev", "qa", "uat", "prod"] },
+        "imageRegistry": { "type": "string", "minLength": 1 },
+        "airgapMirrorRegistry": { "type": "string" },
+        "imagePullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "cellOrgUnitId": { "type": "string", "minLength": 1 },
+        "commonLabels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "required": [
+        "enableNetworkPolicies",
+        "runAsNonRoot",
+        "runAsUser",
+        "runAsGroup",
+        "fsGroup",
+        "readOnlyRootFilesystem",
+        "dnsNamespaceSelector",
+        "ingressNamespaceSelector",
+        "platformNamespaceSelector",
+        "observabilityNamespaceSelector"
+      ],
+      "properties": {
+        "enableNetworkPolicies": { "type": "boolean" },
+        "runAsNonRoot": { "type": "boolean", "const": true },
+        "runAsUser": { "type": "integer", "minimum": 10000 },
+        "runAsGroup": { "type": "integer", "minimum": 10000 },
+        "fsGroup": { "type": "integer", "minimum": 10000 },
+        "readOnlyRootFilesystem": { "type": "boolean", "const": true },
+        "dnsNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "ingressNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "platformNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "observabilityNamespaceSelector": { "$ref": "#/definitions/labelSelector" },
+        "databaseEgressCidrs": { "$ref": "#/definitions/cidrList" },
+        "kafkaEgressCidrs": { "$ref": "#/definitions/cidrList" },
+        "objectStoreEgressCidrs": { "$ref": "#/definitions/cidrList" },
+        "oidcEgressCidrs": { "$ref": "#/definitions/cidrList" },
+        "commandErpExternalCidrs": { "$ref": "#/definitions/cidrList" },
+        "omsExternalCidrs": { "$ref": "#/definitions/cidrList" },
+        "sftpIngressCidrs": { "$ref": "#/definitions/cidrList" }
+      }
+    },
+    "endpoints": {
+      "type": "object",
+      "required": [
+        "temporalAddress",
+        "temporalNamespace",
+        "kafkaBootstrapServers",
+        "objectStoreEndpoint",
+        "objectStoreBucket",
+        "icebergRestUri",
+        "oidcIssuerUrl",
+        "oidcJwksUri",
+        "oidcAudience"
+      ],
+      "properties": {
+        "temporalAddress": { "type": "string", "minLength": 1 },
+        "temporalNamespace": { "type": "string", "minLength": 1 },
+        "kafkaBootstrapServers": { "type": "string", "minLength": 1 },
+        "kafkaOutageTopic": { "type": "string", "minLength": 1 },
+        "kafkaConsumerGroup": { "type": "string", "minLength": 1 },
+        "objectStoreScheme": { "type": "string", "enum": ["s3", "azblob", "gcs"] },
+        "objectStoreEndpoint": { "type": "string", "minLength": 1 },
+        "objectStoreBucket": { "type": "string", "minLength": 1 },
+        "objectStoreAllowHttp": { "type": "boolean" },
+        "icebergRestUri": { "type": "string", "minLength": 1 },
+        "oidcIssuerUrl": { "type": "string", "minLength": 1 },
+        "oidcJwksUri": { "type": "string", "minLength": 1 },
+        "oidcAudience": { "type": "string", "minLength": 1 },
+        "trustedProxyCidrs": { "type": "string" },
+        "clickhouseUrl": { "type": "string" },
+        "otelExporterOtlpEndpoint": { "type": "string" }
+      }
+    },
+    "externalSecrets": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "databaseSecretName",
+        "cellSecretsName",
+        "objectStoreSecretName",
+        "hesMtlsSecretName",
+        "secretStoreRef"
+      ],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "refreshInterval": { "type": "string", "minLength": 1 },
+        "databaseSecretName": { "type": "string", "minLength": 1 },
+        "cellSecretsName": { "type": "string", "minLength": 1 },
+        "objectStoreSecretName": { "type": "string", "minLength": 1 },
+        "hesMtlsSecretName": { "type": "string", "minLength": 1 },
+        "secretStoreRef": {
+          "type": "object",
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["SecretStore", "ClusterSecretStore"] },
+            "name": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "serviceAccounts": {
+      "type": "object",
+      "properties": {
+        "api": { "$ref": "#/definitions/serviceAccountConfig" },
+        "web": { "$ref": "#/definitions/serviceAccountConfig" },
+        "stormOutage": { "$ref": "#/definitions/serviceAccountConfig" },
+        "amiBulk": { "$ref": "#/definitions/serviceAccountConfig" },
+        "commandErp": { "$ref": "#/definitions/serviceAccountConfig" },
+        "migrator": { "$ref": "#/definitions/serviceAccountConfig" },
+        "sftpgo": { "$ref": "#/definitions/serviceAccountConfig" },
+        "polaris": { "$ref": "#/definitions/serviceAccountConfig" }
+      }
+    },
+    "authzManifest": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "content": { "type": "string" }
+      }
+    },
+    "api": {
+      "type": "object",
+      "required": ["enabled", "replicaCount", "image", "service", "resources"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicaCount": { "type": "integer", "minimum": 1 },
+        "minAvailable": { "type": "integer", "minimum": 0 },
+        "image": { "$ref": "#/definitions/imageSpec" },
+        "service": {
+          "type": "object",
+          "required": ["type", "port"],
+          "properties": {
+            "type": { "type": "string", "enum": ["ClusterIP"] },
+            "port": { "type": "integer", "minimum": 1024, "maximum": 65535 }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resourceSpec" }
+      }
+    },
+    "web": {
+      "type": "object",
+      "required": ["enabled", "replicaCount", "image", "service", "resources"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicaCount": { "type": "integer", "minimum": 1 },
+        "minAvailable": { "type": "integer", "minimum": 0 },
+        "image": { "$ref": "#/definitions/imageSpec" },
+        "service": {
+          "type": "object",
+          "required": ["type", "port"],
+          "properties": {
+            "type": { "type": "string", "enum": ["ClusterIP"] },
+            "port": { "type": "integer", "minimum": 1024, "maximum": 65535 }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resourceSpec" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "required": ["enabled", "host", "tlsSecretName"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string", "minLength": 1 },
+        "tlsSecretName": { "type": "string" },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "migrations": {
+      "type": "object",
+      "required": ["enabled", "backoffLimit", "activeDeadlineSeconds", "image", "command", "resources"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "useArgoPreSyncHook": { "type": "boolean" },
+        "backoffLimit": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "activeDeadlineSeconds": { "type": "integer", "minimum": 30, "maximum": 3600 },
+        "ttlSecondsAfterFinished": { "type": "integer", "minimum": 60 },
+        "image": { "$ref": "#/definitions/imageSpec" },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "resources": { "$ref": "#/definitions/resourceSpec" }
+      }
+    },
+    "workers": {
+      "type": "object",
+      "required": ["image", "probeCommand", "stormOutage", "amiBulk", "commandErp"],
+      "properties": {
+        "image": { "$ref": "#/definitions/imageSpec" },
+        "probeCommand": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "stormOutage": {
+          "type": "object",
+          "required": ["enabled", "replicaCount", "minReplicas", "maxReplicas", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "autoscalingEnabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "minReplicas": { "type": "integer", "minimum": 1 },
+            "maxReplicas": { "type": "integer", "minimum": 1 },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        },
+        "amiBulk": {
+          "type": "object",
+          "required": ["enabled", "replicaCount", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        },
+        "commandErp": {
+          "type": "object",
+          "required": ["enabled", "replicaCount", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        },
+        "hesVendors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["vendor", "replicaCount", "args", "resources"],
+            "properties": {
+              "vendor": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "replicaCount": { "type": "integer", "minimum": 1 },
+              "minAvailable": { "type": "integer", "minimum": 1 },
+              "maxRequestsPerSecond": { "type": "number", "exclusiveMinimum": 0 },
+              "args": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "resources": { "$ref": "#/definitions/resourceSpec" },
+              "serviceAccountAnnotations": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "optionalComponents": {
+      "type": "object",
+      "required": ["sftpgo", "polarisIcebergCatalog", "clickhouseHotSink"],
+      "properties": {
+        "sftpgo": {
+          "type": "object",
+          "required": ["enabled", "replicaCount", "image", "servicePort", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "image": { "$ref": "#/definitions/imageSpec" },
+            "servicePort": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        },
+        "polarisIcebergCatalog": {
+          "type": "object",
+          "required": ["enabled", "replicaCount", "image", "servicePort", "resources"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "replicaCount": { "type": "integer", "minimum": 1 },
+            "image": { "$ref": "#/definitions/imageSpec" },
+            "servicePort": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+            "resources": { "$ref": "#/definitions/resourceSpec" }
+          }
+        },
+        "clickhouseHotSink": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "required": ["serviceMonitor", "prometheusRules"],
+      "properties": {
+        "serviceMonitor": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "interval": { "type": "string", "minLength": 1 },
+            "scrapeTimeout": { "type": "string", "minLength": 1 }
+          }
+        },
+        "prometheusRules": {
+          "type": "object",
+          "required": ["enabled", "stormLatencySlaSeconds", "quarantineRatioThreshold"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "stormLatencySlaSeconds": { "type": "number", "exclusiveMinimum": 0 },
+            "quarantineRatioThreshold": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,9 +1,12 @@
 [project]
 name = "utility-reference-sandbox"
-version = "0.1.0"
-description = "Reference Single-Tenant Utility Cell delivery template for Integrena"
+version = "0.2.0"
+description = "GOLD Standard Managed BYOC Single-Tenant Utility Cell config template & release-certification engine for Integrena"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "jsonschema>=4.23.0",
+    "pyyaml>=6.0.2",
+]
 
 [dependency-groups]
 dev = [
@@ -11,6 +14,8 @@ dev = [
     "pytest>=8.3.0",
     "pytest-cov>=6.0.0",
     "ruff>=0.9.0",
+    "types-PyYAML>=6.0.12.20241230",
+    "types-jsonschema>=4.23.0.20241208",
 ]
 
 [build-system]
@@ -25,8 +30,11 @@ target-version = "py313"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF", "T20"]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF", "T20", "S"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -35,6 +43,8 @@ disallow_any_explicit = true
 
 [tool.pytest.ini_options]
 addopts = ["--strict-markers"]
+testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
+source = ["src/utility_sandbox"]

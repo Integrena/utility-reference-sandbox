@@ -1,4 +1,4 @@
-name: Utility CI
+name: Customer Cell Release Certification CI
 
 on:
   pull_request:
@@ -15,42 +15,75 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: verify
+  certify-and-test:
+    name: Certify Config, Helm Schema & Unit Suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
+
       - name: Install frozen dependencies
         run: uv sync --frozen --dev
-      - name: Lint and format check
+
+      - name: Lint and format check (Ruff)
         run: |
           uv run ruff check .
           uv run ruff format --check .
-      - name: Strict type check
+
+      - name: Strict type check (Mypy)
         run: uv run mypy src tests
-      - name: Unit tests with >=85% coverage gate
+
+      - name: Unit & Contract tests (>=85% branch+statement coverage)
         run: uv run pytest --cov=src --cov-report=term-missing --cov-fail-under=85
-      - uses: docker/setup-buildx-action@v3
-      - name: Build utility Docker image
-        uses: docker/build-push-action@v6
+
+      - name: Run 11-Point Customer Cell Release Certification Gate
+        run: uv run python -m utility_sandbox.certify --repo-root . --output-json certification-report.json
+
+      - name: Upload Certification Audit Report
+        uses: actions/upload-artifact@v4
+        if: always()
         with:
-          context: .
-          file: ./Dockerfile
-          push: false
-          load: true
-          tags: utility-reference-sandbox:ci
-          cache-from: type=gha,scope=utility-sandbox
-          cache-to: type=gha,mode=max,scope=utility-sandbox
-      - name: Trivy Security Scan (CRITICAL CVEs block merge)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+          name: certification-report
+          path: certification-report.json
+          retention-days: 30
+
+  infra-and-gitops-lint:
+    name: OpenTofu Format & Argo CD Manifest Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
-          image-ref: utility-reference-sandbox:ci
-          format: table
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: CRITICAL
+          persist-credentials: false
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v1.0.5
+        with:
+          tofu_version: "1.9.0"
+
+      - name: Check OpenTofu formatting
+        run: tofu fmt -check -recursive deploy/infra
+
+      - name: Install kubeconform (checksum-verified)
+        run: |
+          KUBECONFORM_VERSION="v0.6.7"
+          TARBALL="kubeconform-linux-amd64.tar.gz"
+          curl -fsSL -o "${TARBALL}" "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/${TARBALL}"
+          curl -fsSL -o CHECKSUMS "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/CHECKSUMS"
+          grep "${TARBALL}" CHECKSUMS | sha256sum -c -
+          tar -xzf "${TARBALL}" -C /usr/local/bin kubeconform
+          rm -f "${TARBALL}" CHECKSUMS
+          kubeconform -v
+
+      - name: Validate Argo CD GitOps manifests (kubeconform + datree CRDs)
+        run: |
+          kubeconform \
+            -strict \
+            -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            deploy/gitops/

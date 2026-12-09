@@ -1,0 +1,83 @@
+# Multi-Environment Pull-Only Argo CD ApplicationSet for Utility Cell (`reference-sandbox`).
+# dev = automated prune/selfHeal on `development`; qa & prod = manual UI Diff review + Sync click.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: integrena-cell-environments
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - "missingkey=error"
+  syncPolicy:
+    # Prevents catastrophic cascade deletion of live utility cells if the ApplicationSet is edited/removed.
+    preserveResourcesOnDeletion: true
+  generators:
+    - list:
+        elements:
+          - env: dev
+            namespace: integrena-dev
+            chartVersion: "0.2.0"
+            gitRevision: development
+            autoSync: "true"
+          - env: qa
+            namespace: integrena-qa
+            chartVersion: "0.2.0"
+            gitRevision: development
+            autoSync: "false"
+          - env: prod
+            namespace: integrena-prod
+            chartVersion: "0.2.0"
+            gitRevision: main
+            autoSync: "false"
+  template:
+    metadata:
+      name: "integrena-cell-{{.env}}"
+      labels:
+        integrena.io/env: "{{.env}}"
+        integrena.io/utility-id: "reference-sandbox"
+        integrena.io/managed-by: argocd
+    spec:
+      project: integrena-cell
+      sources:
+        - repoURL: ghcr.io/integrena/charts
+          chart: integrena-cell
+          targetRevision: "{{.chartVersion}}"
+          helm:
+            releaseName: "integrena-cell-{{.env}}"
+            valueFiles:
+              - $values/deploy/helm/values-base.yaml
+              - "$values/deploy/helm/values-{{.env}}.yaml"
+        - repoURL: https://github.com/Integrena/utility-reference-sandbox.git
+          targetRevision: "{{.gitRevision}}"
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{.namespace}}"
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          name: "integrena-cell-{{.env}}-storm-outage-worker"
+          jsonPointers:
+            - /spec/replicas
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - RespectIgnoreDifferences=true
+          - PrunePropagationPolicy=foreground
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 3m
+  templatePatch: |
+    {{- if eq .autoSync "true" }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}

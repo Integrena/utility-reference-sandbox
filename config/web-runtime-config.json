@@ -1,0 +1,18 @@
+{
+  "apiBaseUrl": "/api",
+  "utilityId": "reference-sandbox",
+  "defaultOrgUnitId": "opco_root",
+  "orgUnits": [
+    "opco_root",
+    "region_north",
+    "region_south",
+    "div_metro_east"
+  ],
+  "oidc": {
+    "authority": "https://idp.utility.internal/realms/integrena",
+    "clientId": "integrena-web-cockpit",
+    "redirectUri": "https://ops.utility.internal/",
+    "scope": "openid profile email",
+    "audience": "integrena-api"
+  }
+}

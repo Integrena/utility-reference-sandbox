@@ -1,16 +1,35 @@
-# Helm values override for dev Utility Cell (consumes integrena-infra/charts/integrena-cell)
+# Development Utility Cell overlay (auto-synced by Argo CD on `development`).
+# minAvailable: 0 prevents PodDisruptionBudget drain deadlocks on single-replica dev workloads.
+
 global:
-  utilityId: "reference-sandbox"
   env: "dev"
+
+endpoints:
+  objectStoreBucket: "integrena-reference-sandbox-dev-worm"
 
 api:
   replicaCount: 1
+  minAvailable: 0
+
+web:
+  replicaCount: 1
+  minAvailable: 0
+
+ingress:
+  enabled: true
+  host: "ops.dev.utility.internal"
+  tlsSecretName: "integrena-dev-ops-tls"
 
 workers:
   stormOutage:
     replicaCount: 1
+    minReplicas: 1
     maxReplicas: 5
+    minAvailable: 0
   amiBulk:
     replicaCount: 1
+    minAvailable: 0
   commandErp:
     replicaCount: 1
+    minAvailable: 0
+  hesVendors: []
