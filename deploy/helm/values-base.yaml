@@ -1,0 +1,491 @@
+# Base Helm values for Single-Tenant Utility Cell (`utility-reference-sandbox`).
+# Consumes immutable OCI Helm chart: oci://ghcr.io/integrena/charts/integrena-cell (v0.2.0)
+# Layered with environment overlays: values-dev.yaml | values-qa.yaml | values-prod.yaml | values-onprem-airgap.yaml
+
+global:
+  utilityId: "reference-sandbox"
+  env: "dev"
+  imageRegistry: "ghcr.io/integrena"
+  airgapMirrorRegistry: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  cellOrgUnitId: "opco_root"
+  commonLabels:
+    integrena.io/customer-repo: "utility-reference-sandbox"
+
+security:
+  enableNetworkPolicies: true
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  readOnlyRootFilesystem: true
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  ingressNamespaceSelector:
+    kubernetes.io/metadata.name: ingress-nginx
+  platformNamespaceSelector:
+    kubernetes.io/metadata.name: integrena-platform
+  observabilityNamespaceSelector:
+    kubernetes.io/metadata.name: observability
+  databaseEgressCidrs:
+    - "10.40.0.0/16"
+  kafkaEgressCidrs:
+    - "10.40.0.0/16"
+  # AWS Note: If using an S3 Gateway VPC Endpoint (`s3.<region>.amazonaws.com`), add the regional
+  # AWS S3 Managed Prefix List CIDRs here; or switch to an S3 PrivateLink Interface Endpoint
+  # (`https://bucket.vpce-xxx.s3.<region>.vpce.amazonaws.com`) routed strictly inside 10.40.0.0/16.
+  objectStoreEgressCidrs:
+    - "10.40.0.0/16"
+  oidcEgressCidrs:
+    - "10.40.0.0/16"
+  commandErpExternalCidrs:
+    - "10.40.0.0/16"
+  omsExternalCidrs:
+    - "10.40.0.0/16"
+  sftpIngressCidrs:
+    - "10.40.0.0/16"
+
+endpoints:
+  temporalAddress: "temporal.integrena-platform.svc.cluster.local:7233"
+  temporalNamespace: "default"
+  kafkaBootstrapServers: "kafka.integrena-platform.svc.cluster.local:9093"
+  kafkaOutageTopic: "energy.outages.realtime"
+  kafkaConsumerGroup: "integrena-storm-outage-workers"
+  objectStoreScheme: "s3"
+  # Replace with customer PrivateLink Interface Endpoint (or add regional S3 Gateway prefix list to objectStoreEgressCidrs)
+  objectStoreEndpoint: "https://bucket.vpce-00000000000000000.s3.us-east-1.vpce.amazonaws.com"
+  objectStoreBucket: "integrena-reference-sandbox-worm"
+  objectStoreAllowHttp: false
+  icebergRestUri: "https://polaris.utility.internal/api/catalog"
+  oidcIssuerUrl: "https://idp.utility.internal/realms/integrena"
+  oidcJwksUri: "https://idp.utility.internal/realms/integrena/protocol/openid-connect/certs"
+  oidcAudience: "integrena-api"
+  trustedProxyCidrs: "10.40.0.0/16"
+  clickhouseUrl: ""
+  otelExporterOtlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+externalSecrets:
+  enabled: true
+  refreshInterval: "15m"
+  databaseSecretName: "integrena-db-credentials"
+  cellSecretsName: "integrena-cell-secrets"
+  objectStoreSecretName: "integrena-object-store-credentials"
+  hesMtlsSecretName: "integrena-hes-mtls-certs"
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: utility-secret-store
+  remoteKeys:
+    databaseUrl: "integrena/database/url"
+    oidcClientSecret: "integrena/oidc/client_secret"
+    objectStoreAccessKey: "integrena/object_store/access_key"
+    objectStoreSecretKey: "integrena/object_store/secret_key"
+    hesMtlsCert: "integrena/hes/mtls_client_cert_pem"
+    hesMtlsKey: "integrena/hes/mtls_client_key_pem"
+    hesCaBundle: "integrena/hes/ca_bundle_pem"
+
+serviceAccounts:
+  api:
+    annotations: {}
+  web:
+    annotations: {}
+  stormOutage:
+    annotations: {}
+  amiBulk:
+    annotations: {}
+  commandErp:
+    annotations: {}
+  migrator:
+    annotations: {}
+  sftpgo:
+    annotations: {}
+  polaris:
+    annotations: {}
+
+authzManifest:
+  enabled: true
+  # Kept in strict parity with config/authz-manifest.json (verified by utility_sandbox.certify)
+  content: |
+    {
+      "org_units": [
+        {
+          "org_unit_id": "opco_root",
+          "name": "Reference Utility Operating Company",
+          "level": "OPERATING_COMPANY",
+          "hierarchy_path": "opco_root",
+          "block_parent_inheritance": false,
+          "status": "active"
+        },
+        {
+          "org_unit_id": "region_north",
+          "name": "Northern Grid Region",
+          "level": "REGION",
+          "hierarchy_path": "opco_root.region_north",
+          "block_parent_inheritance": false,
+          "status": "active"
+        },
+        {
+          "org_unit_id": "region_south",
+          "name": "Southern Grid Region",
+          "level": "REGION",
+          "hierarchy_path": "opco_root.region_south",
+          "block_parent_inheritance": false,
+          "status": "active"
+        },
+        {
+          "org_unit_id": "div_metro_east",
+          "name": "Metro East Distribution Division",
+          "level": "DIVISION",
+          "hierarchy_path": "opco_root.region_north.div_metro_east",
+          "block_parent_inheritance": false,
+          "status": "active"
+        }
+      ],
+      "roles": [
+        {
+          "role_id": "role_ops_viewer",
+          "name": "Operations Cockpit Viewer",
+          "capabilities": [
+            "ops:viewer"
+          ],
+          "deny_capabilities": []
+        },
+        {
+          "role_id": "role_ops_operator",
+          "name": "Grid Integration Operator",
+          "capabilities": [
+            "ops:viewer",
+            "ops:operator"
+          ],
+          "deny_capabilities": []
+        },
+        {
+          "role_id": "role_ops_replay_admin",
+          "name": "Replay & Quarantine Administrator",
+          "capabilities": [
+            "ops:viewer",
+            "ops:operator",
+            "ops:replay_admin"
+          ],
+          "deny_capabilities": []
+        },
+        {
+          "role_id": "role_security_auditor",
+          "name": "NERC-CIP Security Auditor",
+          "capabilities": [
+            "ops:viewer",
+            "security:auditor"
+          ],
+          "deny_capabilities": [
+            "ops:replay_admin"
+          ]
+        }
+      ],
+      "principals": [
+        {
+          "user_id": "usr_grid_operator",
+          "status": "ACTIVE",
+          "memberships": [
+            {
+              "org_unit_id": "region_north",
+              "scope": "SUBTREE"
+            }
+          ],
+          "role_assignments": [
+            {
+              "org_unit_id": "region_north",
+              "role_id": "role_ops_operator"
+            }
+          ]
+        },
+        {
+          "user_id": "usr_replay_admin",
+          "status": "ACTIVE",
+          "memberships": [
+            {
+              "org_unit_id": "opco_root",
+              "scope": "SUBTREE"
+            }
+          ],
+          "role_assignments": [
+            {
+              "org_unit_id": "opco_root",
+              "role_id": "role_ops_replay_admin"
+            }
+          ]
+        },
+        {
+          "user_id": "usr_infosec_auditor",
+          "status": "ACTIVE",
+          "memberships": [
+            {
+              "org_unit_id": "opco_root",
+              "scope": "SUBTREE"
+            }
+          ],
+          "role_assignments": [
+            {
+              "org_unit_id": "opco_root",
+              "role_id": "role_security_auditor"
+            }
+          ]
+        }
+      ],
+      "policy_rules": [
+        {
+          "rule_id": "pol_deny_replay_outside_private_network",
+          "org_unit_id": "opco_root",
+          "engine": "ABAC",
+          "effect": "DENY",
+          "resource_type_pattern": "replay*",
+          "action_pattern": "ops:replay_admin",
+          "subject_patterns": [
+            "*"
+          ],
+          "priority": 5,
+          "require_mfa": false,
+          "classification": null,
+          "match_cidrs": [],
+          "excluded_cidrs": [
+            "10.0.0.0/8"
+          ]
+        },
+        {
+          "rule_id": "pol_replay_require_mfa_step_up",
+          "org_unit_id": "opco_root",
+          "engine": "ABAC",
+          "effect": "ALLOW",
+          "resource_type_pattern": "replay*",
+          "action_pattern": "ops:replay_admin",
+          "subject_patterns": [
+            "*"
+          ],
+          "priority": 10,
+          "require_mfa": true,
+          "classification": null,
+          "match_cidrs": [
+            "10.0.0.0/8"
+          ],
+          "excluded_cidrs": []
+        }
+      ]
+    }
+
+api:
+  enabled: true
+  replicaCount: 2
+  minAvailable: 1
+  image:
+    registry: ""
+    repository: integrena-api
+    tag: "0.2.0"
+    digest: ""
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      ephemeral-storage: "512Mi"
+  extraEnv: []
+
+web:
+  enabled: true
+  replicaCount: 2
+  minAvailable: 1
+  image:
+    registry: ""
+    repository: integrena-web
+    tag: "0.2.0"
+    digest: ""
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+      ephemeral-storage: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "256Mi"
+      ephemeral-storage: "256Mi"
+
+ingress:
+  enabled: true
+  className: "nginx"
+  host: "ops.utility.internal"
+  tlsSecretName: "integrena-ops-tls"
+  annotations: {}
+
+migrations:
+  enabled: true
+  useArgoPreSyncHook: true
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 600
+  image:
+    registry: ""
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: ""
+  command:
+    - "python"
+    - "-m"
+    - "alembic"
+    - "-c"
+    - "/app/platform/database/alembic.ini"
+    - "upgrade"
+    - "head"
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+      ephemeral-storage: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+      ephemeral-storage: "512Mi"
+
+workers:
+  image:
+    registry: ""
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: ""
+  probeCommand:
+    - "sh"
+    - "-c"
+    - "kill -0 1"
+  stormOutage:
+    enabled: true
+    autoscalingEnabled: true
+    replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 30
+    minAvailable: 1
+    targetCpuUtilizationPercentage: 70
+    keda:
+      enabled: false
+      lagThreshold: "500"
+      pollingInterval: 10
+      cooldownPeriod: 120
+    args:
+      - "energy.storm_worker"
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "1500m"
+        memory: "2Gi"
+        ephemeral-storage: "512Mi"
+    extraEnv: []
+  amiBulk:
+    enabled: true
+    replicaCount: 2
+    minAvailable: 1
+    args:
+      - "energy.workers.ami_bulk"
+    resources:
+      requests:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "2Gi"
+      limits:
+        cpu: "4000m"
+        memory: "8Gi"
+        ephemeral-storage: "4Gi"
+    extraEnv: []
+  commandErp:
+    enabled: true
+    replicaCount: 2
+    minAvailable: 1
+    args:
+      - "energy.workers.command_erp"
+    resources:
+      requests:
+        cpu: "1000m"
+        memory: "2Gi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "2000m"
+        memory: "4Gi"
+        ephemeral-storage: "512Mi"
+    extraEnv: []
+  hesVendors:
+    - vendor: "itron"
+      replicaCount: 2
+      minAvailable: 1
+      maxRequestsPerSecond: 10
+      args:
+        - "energy.workers.hes_vendor"
+        - "--vendor"
+        - "itron"
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+          ephemeral-storage: "256Mi"
+        limits:
+          cpu: "1000m"
+          memory: "2Gi"
+          ephemeral-storage: "512Mi"
+
+optionalComponents:
+  sftpgo:
+    enabled: false
+    replicaCount: 1
+    image:
+      registry: "docker.io"
+      repository: drakkan/sftpgo
+      tag: "v2.6.6-alpine"
+      digest: ""
+    servicePort: 2022
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "256Mi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+        ephemeral-storage: "1Gi"
+  polarisIcebergCatalog:
+    enabled: false
+    replicaCount: 1
+    image:
+      registry: "docker.io"
+      repository: apache/polaris
+      tag: "0.9.0-incubating"
+      digest: ""
+    servicePort: 8181
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+        ephemeral-storage: "256Mi"
+      limits:
+        cpu: "2000m"
+        memory: "2Gi"
+        ephemeral-storage: "512Mi"
+  clickhouseHotSink:
+    enabled: false
+
+observability:
+  serviceMonitor:
+    enabled: false
+    interval: "30s"
+    scrapeTimeout: "10s"
+    labels: {}
+  prometheusRules:
+    enabled: false
+    labels: {}
+    stormLatencySlaSeconds: 5
+    quarantineRatioThreshold: 0.05

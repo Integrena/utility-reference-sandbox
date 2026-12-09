@@ -1,0 +1,13 @@
+# Customer Air-Gap OCI Image Manifest for `utility-reference-sandbox`
+# Consumed by `integrena-infra/airgap-bundle/build-bundle.sh` and `import-to-private-registry.sh`.
+# Format: <source-image-ref> <target-relative-ref-under-airgapMirrorRegistry>
+# Validated by `python -m utility_sandbox.certify` against `deploy/helm/values-onprem-airgap.yaml`.
+
+# First-party Integrena Utility Cell images (signed via Cosign keyless/OIDC)
+ghcr.io/integrena/integrena-api:0.2.0 integrena-api:0.2.0
+ghcr.io/integrena/integrena-web:0.2.0 integrena-web:0.2.0
+ghcr.io/integrena/integrena-runtime:0.2.0 integrena-runtime:0.2.0
+
+# Optional third-party cell components enabled in values-onprem-airgap.yaml
+docker.io/drakkan/sftpgo:v2.6.6-alpine drakkan/sftpgo:v2.6.6-alpine
+docker.io/apache/polaris:0.9.0-incubating apache/polaris:0.9.0-incubating

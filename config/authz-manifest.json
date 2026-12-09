@@ -1,0 +1,164 @@
+{
+  "org_units": [
+    {
+      "org_unit_id": "opco_root",
+      "name": "Reference Utility Operating Company",
+      "level": "OPERATING_COMPANY",
+      "hierarchy_path": "opco_root",
+      "block_parent_inheritance": false,
+      "status": "active"
+    },
+    {
+      "org_unit_id": "region_north",
+      "name": "Northern Grid Region",
+      "level": "REGION",
+      "hierarchy_path": "opco_root.region_north",
+      "block_parent_inheritance": false,
+      "status": "active"
+    },
+    {
+      "org_unit_id": "region_south",
+      "name": "Southern Grid Region",
+      "level": "REGION",
+      "hierarchy_path": "opco_root.region_south",
+      "block_parent_inheritance": false,
+      "status": "active"
+    },
+    {
+      "org_unit_id": "div_metro_east",
+      "name": "Metro East Distribution Division",
+      "level": "DIVISION",
+      "hierarchy_path": "opco_root.region_north.div_metro_east",
+      "block_parent_inheritance": false,
+      "status": "active"
+    }
+  ],
+  "roles": [
+    {
+      "role_id": "role_ops_viewer",
+      "name": "Operations Cockpit Viewer",
+      "capabilities": [
+        "ops:viewer"
+      ],
+      "deny_capabilities": []
+    },
+    {
+      "role_id": "role_ops_operator",
+      "name": "Grid Integration Operator",
+      "capabilities": [
+        "ops:viewer",
+        "ops:operator"
+      ],
+      "deny_capabilities": []
+    },
+    {
+      "role_id": "role_ops_replay_admin",
+      "name": "Replay & Quarantine Administrator",
+      "capabilities": [
+        "ops:viewer",
+        "ops:operator",
+        "ops:replay_admin"
+      ],
+      "deny_capabilities": []
+    },
+    {
+      "role_id": "role_security_auditor",
+      "name": "NERC-CIP Security Auditor",
+      "capabilities": [
+        "ops:viewer",
+        "security:auditor"
+      ],
+      "deny_capabilities": [
+        "ops:replay_admin"
+      ]
+    }
+  ],
+  "principals": [
+    {
+      "user_id": "usr_grid_operator",
+      "status": "ACTIVE",
+      "memberships": [
+        {
+          "org_unit_id": "region_north",
+          "scope": "SUBTREE"
+        }
+      ],
+      "role_assignments": [
+        {
+          "org_unit_id": "region_north",
+          "role_id": "role_ops_operator"
+        }
+      ]
+    },
+    {
+      "user_id": "usr_replay_admin",
+      "status": "ACTIVE",
+      "memberships": [
+        {
+          "org_unit_id": "opco_root",
+          "scope": "SUBTREE"
+        }
+      ],
+      "role_assignments": [
+        {
+          "org_unit_id": "opco_root",
+          "role_id": "role_ops_replay_admin"
+        }
+      ]
+    },
+    {
+      "user_id": "usr_infosec_auditor",
+      "status": "ACTIVE",
+      "memberships": [
+        {
+          "org_unit_id": "opco_root",
+          "scope": "SUBTREE"
+        }
+      ],
+      "role_assignments": [
+        {
+          "org_unit_id": "opco_root",
+          "role_id": "role_security_auditor"
+        }
+      ]
+    }
+  ],
+  "policy_rules": [
+    {
+      "rule_id": "pol_deny_replay_outside_private_network",
+      "org_unit_id": "opco_root",
+      "engine": "ABAC",
+      "effect": "DENY",
+      "resource_type_pattern": "replay*",
+      "action_pattern": "ops:replay_admin",
+      "subject_patterns": [
+        "*"
+      ],
+      "priority": 5,
+      "require_mfa": false,
+      "classification": null,
+      "match_cidrs": [],
+      "excluded_cidrs": [
+        "10.0.0.0/8"
+      ]
+    },
+    {
+      "rule_id": "pol_replay_require_mfa_step_up",
+      "org_unit_id": "opco_root",
+      "engine": "ABAC",
+      "effect": "ALLOW",
+      "resource_type_pattern": "replay*",
+      "action_pattern": "ops:replay_admin",
+      "subject_patterns": [
+        "*"
+      ],
+      "priority": 10,
+      "require_mfa": true,
+      "classification": null,
+      "match_cidrs": [
+        "10.0.0.0/8"
+      ],
+      "excluded_cidrs": []
+    }
+  ]
+}

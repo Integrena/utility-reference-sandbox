@@ -1,0 +1,45 @@
+# QA / Release-Certification Utility Cell overlay (manual Argo CD UI Sync gate).
+
+global:
+  env: "qa"
+
+endpoints:
+  objectStoreBucket: "integrena-reference-sandbox-qa-worm"
+
+api:
+  replicaCount: 2
+  minAvailable: 1
+
+web:
+  replicaCount: 2
+  minAvailable: 1
+
+ingress:
+  enabled: true
+  host: "ops.qa.utility.internal"
+  tlsSecretName: "integrena-qa-ops-tls"
+
+authzManifest:
+  enabled: true
+
+workers:
+  stormOutage:
+    replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 15
+    minAvailable: 1
+    keda:
+      enabled: true
+      lagThreshold: "500"
+  amiBulk:
+    replicaCount: 2
+    minAvailable: 1
+  commandErp:
+    replicaCount: 2
+    minAvailable: 1
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true

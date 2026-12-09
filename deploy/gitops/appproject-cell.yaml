@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: integrena-cell
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Single-Tenant Utility Cell GitOps Project (strictly scoped to local cluster)"
+  sourceRepos:
+    - "ghcr.io/integrena/charts"
+    - "https://github.com/Integrena/utility-reference-sandbox.git"
+  destinations:
+    - namespace: "integrena-dev"
+      server: "https://kubernetes.default.svc"
+    - namespace: "integrena-qa"
+      server: "https://kubernetes.default.svc"
+    - namespace: "integrena-prod"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange
+  orphanedResources:
+    warn: true
+  roles:
+    - name: integrena-ops
+      description: "Integrena Infra Engineers operating this utility cell via Argo CD UI"
+      policies:
+        - p, proj:integrena-cell:integrena-ops, applications, get, integrena-cell/*, allow
+        - p, proj:integrena-cell:integrena-ops, applications, sync, integrena-cell/*, allow
+        - p, proj:integrena-cell:integrena-ops, applications, override, integrena-cell/*, allow
+        - p, proj:integrena-cell:integrena-ops, applications, action/*, integrena-cell/*, allow
+        - p, proj:integrena-cell:integrena-ops, logs, get, integrena-cell/*, allow
+      groups:
+        - integrena-infra-ops
+    - name: utility-readonly
+      description: "Read-only audit visibility for customer InfoSec team"
+      policies:
+        - p, proj:integrena-cell:utility-readonly, applications, get, integrena-cell/*, allow
+      groups:
+        - utility-auditors

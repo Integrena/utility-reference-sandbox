@@ -1,0 +1,65 @@
+# Production GOLD Standard Utility Cell overlay (manual Argo CD UI Sync gate on `main`).
+# All OCI images MUST be pinned by immutable Cosign-verified sha256 digest before promotion.
+
+global:
+  env: "prod"
+
+endpoints:
+  objectStoreBucket: "integrena-reference-sandbox-prod-worm"
+
+api:
+  replicaCount: 3
+  minAvailable: 2
+  image:
+    repository: integrena-api
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001"
+
+web:
+  replicaCount: 3
+  minAvailable: 2
+  image:
+    repository: integrena-web
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002"
+
+migrations:
+  image:
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60003"
+
+workers:
+  image:
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60003"
+  stormOutage:
+    replicaCount: 4
+    minReplicas: 4
+    maxReplicas: 30
+    minAvailable: 2
+    keda:
+      enabled: true
+      lagThreshold: "500"
+  amiBulk:
+    replicaCount: 4
+    minAvailable: 2
+  commandErp:
+    replicaCount: 3
+    minAvailable: 2
+
+ingress:
+  enabled: true
+  className: "nginx"
+  host: "ops.utility.internal"
+  tlsSecretName: "integrena-prod-ops-tls"
+
+authzManifest:
+  enabled: true
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true

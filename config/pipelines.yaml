@@ -1,0 +1,63 @@
+# Canonical Utility Cell pipeline topologies matching integrena-core DeclarativePipelineCatalogAdapter.
+pipelines:
+  - pipeline_id: ami_interval_ingest
+    name: AMI Interval Ingest & Pre-VEE
+    slo_seconds: 21600
+    stages:
+      - stage_id: bronze
+        label: Bronze Raw Landing
+        kind: INGEST
+      - stage_id: pre_vee
+        label: Pre-VEE & OBIS Normalize
+        kind: TRANSFORM
+      - stage_id: silver
+        label: Silver Iceberg & Parquet
+        kind: SINK
+      - stage_id: egress
+        label: MDM / SAP Delivery Ledger
+        kind: EGRESS
+    edges:
+      - source_stage_id: bronze
+        target_stage_id: pre_vee
+      - source_stage_id: pre_vee
+        target_stage_id: silver
+      - source_stage_id: silver
+        target_stage_id: egress
+
+  - pipeline_id: mdm_scheduled_extraction
+    name: MDM Scheduled Multi-HES Extraction
+    slo_seconds: 14400
+    stages:
+      - stage_id: extract_cmd
+        label: MDM Extract Command
+        kind: TRIGGER
+      - stage_id: hes_slices
+        label: Parallel HES Slices
+        kind: WORKFLOW
+      - stage_id: mdm_deliver
+        label: MDM Two-Phase Delivery
+        kind: EGRESS
+    edges:
+      - source_stage_id: extract_cmd
+        target_stage_id: hes_slices
+      - source_stage_id: hes_slices
+        target_stage_id: mdm_deliver
+
+  - pipeline_id: storm_outage_escalation
+    name: Storm Outage Feeder Escalation
+    slo_seconds: 5
+    stages:
+      - stage_id: last_gasp
+        label: HES Last-Gasp Events
+        kind: INGEST
+      - stage_id: feeder_group
+        label: Feeder / Transformer Lease
+        kind: WORKFLOW
+      - stage_id: oms_publish
+        label: OMS Outage Publication
+        kind: EGRESS
+    edges:
+      - source_stage_id: last_gasp
+        target_stage_id: feeder_group
+      - source_stage_id: feeder_group
+        target_stage_id: oms_publish

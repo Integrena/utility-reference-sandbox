@@ -1,0 +1,32 @@
+{
+  "hes": {
+    "landis_gyr": {
+      "base_url": "https://hes-landis.utility.internal/api/v2"
+    },
+    "itron": {
+      "endpoint_url": "https://hes-itron.utility.internal/openway/soap"
+    },
+    "zonos": {
+      "base_url": "https://hes-zonos.utility.internal/api/v1"
+    },
+    "siemens": {
+      "base_url": "https://hes-siemens.utility.internal/eip/v1"
+    },
+    "sensus": {
+      "base_url": "https://hes-sensus.utility.internal/flexnet/v1"
+    }
+  },
+  "mdm": {
+    "oracle_mdm": {
+      "endpoint_url": "https://mdm-oracle.utility.internal/ouaf/webservices"
+    },
+    "itron_ee": {
+      "endpoint_url": "https://mdm-itron-ee.utility.internal/api/v1"
+    }
+  },
+  "erp": {
+    "sap_isu": {
+      "base_url": "https://sap-isu.utility.internal/sap/opu/odata/sap"
+    }
+  }
+}

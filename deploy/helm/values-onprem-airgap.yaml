@@ -1,0 +1,100 @@
+# Air-Gapped / Sovereign On-Premises Production Utility Cell overlay.
+# Consumes Cosign-verified OCI bundles mirrored into Harbor (`deploy/airgap/images.txt`).
+
+global:
+  env: "prod"
+  imageRegistry: "harbor.utility.local/integrena"
+  airgapMirrorRegistry: "harbor.utility.local/integrena"
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets:
+    - harbor-pull-secret
+
+endpoints:
+  temporalAddress: "temporal-frontend.integrena-platform.svc.cluster.local:7233"
+  kafkaBootstrapServers: "integrena-kafka-kafka-bootstrap.integrena-platform.svc.cluster.local:9093"
+  objectStoreScheme: "s3"
+  objectStoreEndpoint: "https://minio.integrena-platform.svc.cluster.local:9000"
+  objectStoreBucket: "integrena-reference-sandbox-worm"
+  objectStoreAllowHttp: false
+  # Polaris serves ClusterIP HTTP on :8181 inside `integrena-prod`, protected in transit by CNI WireGuard/IPsec or service-mesh mTLS.
+  icebergRestUri: "http://integrena-cell-onprem-polaris.integrena-prod.svc.cluster.local:8181/api/catalog"
+  oidcIssuerUrl: "https://keycloak.utility.local/realms/integrena"
+  oidcJwksUri: "https://keycloak.utility.local/realms/integrena/protocol/openid-connect/certs"
+  oidcAudience: "integrena-api"
+
+api:
+  replicaCount: 3
+  minAvailable: 2
+  image:
+    repository: integrena-api
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60001"
+
+web:
+  replicaCount: 3
+  minAvailable: 2
+  image:
+    repository: integrena-web
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60002"
+
+migrations:
+  image:
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60003"
+
+workers:
+  image:
+    repository: integrena-runtime
+    tag: "0.2.0"
+    digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60003"
+  stormOutage:
+    replicaCount: 4
+    minReplicas: 4
+    maxReplicas: 30
+    minAvailable: 2
+    keda:
+      enabled: true
+      lagThreshold: "500"
+  amiBulk:
+    replicaCount: 4
+    minAvailable: 2
+  commandErp:
+    replicaCount: 3
+    minAvailable: 2
+
+optionalComponents:
+  sftpgo:
+    enabled: true
+    replicaCount: 2
+    image:
+      registry: "docker.io"
+      repository: drakkan/sftpgo
+      tag: "v2.6.6-alpine"
+      digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60004"
+  polarisIcebergCatalog:
+    enabled: true
+    replicaCount: 2
+    image:
+      registry: "docker.io"
+      repository: apache/polaris
+      tag: "0.9.0-incubating"
+      digest: "sha256:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f60005"
+  clickhouseHotSink:
+    enabled: false
+
+ingress:
+  enabled: true
+  className: "nginx"
+  host: "ops.utility.local"
+  tlsSecretName: "integrena-onprem-ops-tls"
+
+authzManifest:
+  enabled: true
+
+observability:
+  serviceMonitor:
+    enabled: true
+  prometheusRules:
+    enabled: true
