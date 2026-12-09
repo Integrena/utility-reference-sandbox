@@ -87,3 +87,17 @@ jobs:
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             deploy/gitops/
+
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    needs: [certify-and-test, infra-and-gitops-lint]
+    if: always()
+    steps:
+      - name: Enforce all required certification and lint gates
+        run: |
+          if [ "${{ needs.certify-and-test.result }}" != "success" ] || [ "${{ needs.infra-and-gitops-lint.result }}" != "success" ]; then
+            echo "Required CI gates failed: certify-and-test=${{ needs.certify-and-test.result }}, infra-and-gitops-lint=${{ needs.infra-and-gitops-lint.result }}"
+            exit 1
+          fi
+          echo "All Phase 6 certification and GitOps/OpenTofu gates succeeded."
